@@ -79,8 +79,32 @@ dialog::backdrop{background:#0008}
 .danger{background:var(--red);border-color:var(--red)}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}td.amt{text-align:start}}
 @media(prefers-reduced-motion:no-preference){.bar i,.cat .t i{transition:width .3s}}
-</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+#lock{display:none;position:fixed;inset:0;z-index:50;background:var(--band);color:var(--bandink);flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom))}
+html.locked #lock,#lock.open{display:flex}
+html.locked header,html.locked main{visibility:hidden}
+#lock h1{font-size:34px;text-align:center}
+#lockMsg{min-height:1.5em;text-align:center;font-size:15px}
+.dots{display:flex;gap:16px}.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--bandink)}.dots i.f{background:var(--bandink)}
+.pad{display:grid;grid-template-columns:repeat(3,76px);gap:14px}
+.pad button{height:76px;border-radius:50%;font-size:28px;font-weight:500;background:#ffffff1f;border:0;color:var(--bandink)}
+.pad button:active{background:#ffffff40}.pad .gh{background:none;font-size:16px}
+#lock .lk{background:none;border:0;color:var(--bandink);text-decoration:underline;font-weight:500;font-size:15px}
+.shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+@media(prefers-reduced-motion:reduce){.shake{animation:none}}
+</style><script>try{if(localStorage.getItem('expense-tracker-pin'))document.documentElement.classList.add('locked')}catch(e){}</script><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
+<div id="lock" role="dialog" aria-modal="true" aria-labelledby="lockT">
+  <h1 id="lockT">Enter your PIN</h1>
+  <div class="dots" id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div id="lockMsg" role="status"></div>
+  <div class="pad" id="pad">
+    <button type="button">1</button><button type="button">2</button><button type="button">3</button>
+    <button type="button">4</button><button type="button">5</button><button type="button">6</button>
+    <button type="button">7</button><button type="button">8</button><button type="button">9</button>
+    <button type="button" class="gh" id="padCancel">Cancel</button><button type="button">0</button><button type="button" class="gh" id="padDel" aria-label="Delete digit">⌫</button>
+  </div>
+  <button type="button" class="lk" id="forgot">Forgot PIN?</button>
+</div>
 <header><div class="wrap">
   <div><div class="lab">Total current savings</div><div class="big" id="total">—</div><div class="lab" id="acctcount" style="margin-top:8px"></div></div>
   <div class="hstats">
@@ -141,6 +165,11 @@ dialog::backdrop{background:#0008}
     <h2>Storage &amp; sync</h2>
     <p class="note" id="store"></p>
     <p id="syncWrap" style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" id="syncNow">Sync now</button><button type="button" class="ghost" id="syncSet">Sync settings</button></p>
+  </section>
+  <section class="sync">
+    <h2>App lock</h2>
+    <p class="note" id="pinNote"></p>
+    <p style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="ghost" id="pinSet">Set PIN</button><button type="button" class="ghost" id="pinOff" hidden>Remove PIN</button></p>
   </section>
 </div>
 </div></main>
@@ -361,8 +390,76 @@ $('aDel').onclick=()=>{const a=editing;if(!a)return;const n=txs.filter(t=>t.acct
   confirmDo(`Delete “${a.name}”${n?` and its ${n} entr${n>1?'ies':'y'}`:''}?`,async()=>{
     const gone=txs.filter(t=>t.acct===a.id);accts=accts.filter(x=>x.id!==a.id);txs=txs.filter(t=>t.acct!==a.id);if(filterAcct===a.id)filterAcct='';render();
     await drop('a',a.id);for(const t of gone)await drop('t',t.id)})};
+/* ---- PIN lock ----
+   A 4-digit PIN asked for when the app starts, and when it comes back after a minute or more in the background.
+   Only a salted PBKDF2 hash of the PIN is kept, on this device. It's a screen lock: it keeps people
+   who pick up your phone out of the app, but doesn't encrypt what the browser stores. */
+const PK='expense-tracker-pin',LOCK_AFTER=60*1000;
+let pinRec=null,entry='',mode='',firstPin='',fails=0,waitUntil=0,hiddenAt=0;
+try{pinRec=JSON.parse(localStorage.getItem(PK)||'null')}catch(e){}
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function hashPin(pin,salt){
+  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);
+  return b64(await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:150000,hash:'SHA-256'},k,256));
+}
+const T={unlock:'Enter your PIN',set1:'Choose a 4-digit PIN',set2:'Enter it again',old:'Enter your current PIN',off:'Enter your PIN to remove it'};
+function showLock(m,msg=''){
+  mode=m;entry='';$('lockT').textContent=T[m];$('lockMsg').textContent=msg;
+  $('padCancel').style.visibility=m==='unlock'?'hidden':'visible';$('forgot').hidden=m==='set1'||m==='set2';
+  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+  if(m==='unlock')document.documentElement.classList.add('locked');else $('lock').classList.add('open');
+  dots();
+}
+function hideLock(){mode='';entry='';document.documentElement.classList.remove('locked');$('lock').classList.remove('open')}
+function dots(){[...$('dots').children].forEach((d,i)=>d.classList.toggle('f',i<entry.length))}
+function bad(msg){entry='';dots();$('lockMsg').textContent=msg;const d=$('dots');d.classList.remove('shake');void d.offsetWidth;d.classList.add('shake')}
+async function press(k){
+  if(!mode)return;
+  if(Date.now()<waitUntil){$('lockMsg').textContent=`Too many tries. Wait ${Math.ceil((waitUntil-Date.now())/1000)} seconds.`;return}
+  if(k==='del'){entry=entry.slice(0,-1);dots();return}
+  if(entry.length>=4)return;
+  entry+=k;dots();if(entry.length<4)return;
+  const pin=entry;
+  if(mode==='set1'){firstPin=pin;showLock('set2');return}
+  if(mode==='set2'){
+    if(pin!==firstPin){firstPin='';return showLock('set1','The PINs didn\'t match. Try again.')}
+    try{const salt=crypto.getRandomValues(new Uint8Array(16));pinRec={salt:b64(salt),hash:await hashPin(pin,salt)};localStorage.setItem(PK,JSON.stringify(pinRec))}
+    catch(e){hideLock();pinRec=null;showPin('Could not save the PIN on this device.');return}
+    firstPin='';hideLock();showPin('PIN set. The app will ask for it when it opens.');return;
+  }
+  let ok=false;try{ok=pinRec&&await hashPin(pin,unb64(pinRec.salt))===pinRec.hash}catch(e){}
+  if(!ok){fails++;if(fails%5===0){waitUntil=Date.now()+30000*(fails/5);return bad(`Too many tries. Wait ${30*(fails/5)} seconds.`)}return bad('Wrong PIN')}
+  fails=0;
+  if(mode==='unlock')return hideLock();
+  if(mode==='old')return showLock('set1');
+  if(mode==='off'){pinRec=null;try{localStorage.removeItem(PK)}catch(e){}hideLock();showPin('PIN removed.')}
+}
+function showPin(msg){
+  $('pinNote').textContent=msg||(pinRec?'The app asks for your PIN when it opens, and after a minute away.':'No PIN set. Anyone with this device can open the app.');
+  $('pinSet').textContent=pinRec?'Change PIN':'Set PIN';$('pinOff').hidden=!pinRec;
+}
+$('pad').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.id==='padCancel')return;press(b.id==='padDel'?'del':b.textContent.trim())});
+$('padCancel').onclick=()=>{firstPin='';hideLock()};
+addEventListener('keydown',e=>{if(!mode)return;if(/^\d$/.test(e.key)){e.preventDefault();press(e.key)}else if(e.key==='Backspace'){e.preventDefault();press('del')}else if(e.key==='Escape'&&mode!=='unlock'){hideLock()}});
+$('pinSet').onclick=()=>{if(!crypto.subtle)return showPin('This browser can\'t set a PIN here. Open the app from its https address.');showLock(pinRec?'old':'set1')};
+$('pinOff').onclick=()=>showLock('off');
+$('forgot').onclick=()=>{
+  const n=pending.length;
+  confirmDo(`Reset the app on this device? The PIN, sync settings and the data stored on this device are removed.${n?` ${n} change${n>1?'s':''} not yet synced will be lost.`:''} Data already in your Google Sheet stays there: enter your sync settings again to get it back.`,()=>{
+    for(const k of[PK,LS,SK,QK])try{localStorage.removeItem(k)}catch(e){}
+    location.reload();
+  });
+  $('cfmYes').textContent='Reset';
+};
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden')hiddenAt=Date.now();
+  else if(pinRec&&hiddenAt&&Date.now()-hiddenAt>=LOCK_AFTER&&mode!=='unlock')showLock('unlock');
+});
+if(pinRec)showLock('unlock');
+showPin();
+
 let cfm=null;
-function confirmDo(msg,fn){cfm=fn;$('cfmMsg').textContent=msg;$('cfmDlg').showModal()}
+function confirmDo(msg,fn){cfm=fn;$('cfmYes').textContent='Delete';$('cfmMsg').textContent=msg;$('cfmDlg').showModal()}
 $('cfmNo').onclick=()=>$('cfmDlg').close();
 $('cfmYes').onclick=()=>{$('cfmDlg').close();cfm&&cfm();cfm=null};
 

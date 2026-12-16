@@ -7,6 +7,7 @@ It installs on an iPhone from Safari (Share → Add to Home Screen) and uses a G
 - Log expenses or income against a specific account
 - See total savings, per-account balances, spending today and this month, and spending by category
 - Filter transactions by account, month or text
+- Optional 4-digit PIN lock when the app opens and after a minute in the background
 - Sync with a Google Sheet ("Accounts" and "Transactions" tabs); works offline and catches up when back online
 
 ## Setup
