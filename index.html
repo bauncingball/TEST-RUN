@@ -32,7 +32,23 @@ header .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;alig
 .hstats{display:flex;gap:28px;flex-wrap:wrap}
 .hstats b{display:block;font-size:22px;font-weight:600}
 main .wrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px;padding-block:28px 48px}
-@media(max-width:860px){main .wrap,header .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){main .wrap,header .wrap{grid-template-columns:minmax(0,1fr)}
+  main .wrap{display:flex;flex-direction:column;gap:0}main .wrap>div{display:contents}
+  .o1{order:1}.o2{order:2}.o3{order:3}.o4{order:4}.o5{order:5}}
+@media(max-width:600px){
+  header{padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:20px}
+  header .wrap{gap:16px}
+  .big{font-size:44px}
+  .hstats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 16px}
+  .hstats b{font-size:18px}.lab{font-size:13px}
+  main .wrap{padding-block:16px 32px}
+  section{margin-bottom:24px}
+  .card{padding:16px;margin-inline:-4px}
+  h2{font-size:22px;margin-bottom:10px}
+  .tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+  .tools label:last-child{grid-column:1/-1}
+  .cat{grid-template-columns:6.5em minmax(0,1fr) auto;font-size:14px}
+}
 section{margin-bottom:32px}
 .acct{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--rule);cursor:pointer;background:none;border-inline:0;border-top:0;width:100%;text-align:start;color:inherit;font:inherit}
 .acct:hover,.acct[aria-pressed=true]{background:var(--soft)}
@@ -71,7 +87,20 @@ td.x button{min-height:32px;padding:2px 10px;background:none;border:0;color:var(
 .tools label{flex:1 1 160px}
 .empty{color:var(--mut);padding:16px 0}
 .note{font-size:13px;color:var(--mut)}
-dialog{border:0;border-radius:12px;padding:24px;background:var(--bg);color:var(--ink);width:min(440px,92vw)}
+dialog{border:0;border-radius:14px;padding:20px 20px 0;background:var(--bg);color:var(--ink);width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}
+dialog h2{margin-bottom:4px}
+dialog .dbtn{position:sticky;bottom:0;background:var(--bg);padding:12px 0 calc(16px + env(safe-area-inset-bottom));margin-top:4px;border-top:1px solid var(--rule)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+#intOpts[hidden]{display:none}
+.amtIn{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+/* transaction list, grouped by day */
+.day{font-size:13px;font-weight:600;color:var(--mut);padding:14px 0 4px;border-bottom:1px solid var(--rule);display:flex;justify-content:space-between}
+.tx{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule)}
+.tx .t{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tx .m{grid-column:1;font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tx .a{grid-row:1/3;grid-column:2;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tx .d{grid-row:1/3;grid-column:3;width:44px;min-height:44px;padding:0;background:none;border:0;color:var(--mut);font-size:20px;font-weight:400}
+.tx .d:hover{color:var(--red)}
 dialog::backdrop{background:#0008}
 .dbtn{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 .sync{border-top:1px solid var(--rule);padding-top:16px}.sync p{margin:0 0 10px}
@@ -116,17 +145,15 @@ html.locked header,html.locked main{visibility:hidden}
 </div></header>
 <main><div class="wrap">
 <div>
-  <section class="card">
+  <section class="card o1">
     <h2>Log an entry</h2>
     <form id="txForm">
       <div class="seg" role="group" aria-label="Entry type">
         <button type="button" id="kOut" aria-pressed="true">Expense</button>
-        <button type="button" id="kIn" aria-pressed="false">Income / deposit</button>
+        <button type="button" id="kIn" aria-pressed="false">Income</button>
       </div>
-      <div class="row">
-        <label>Amount (₱)<input id="txAmt" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0.00"></label>
-        <label>From account<select id="txAcct" required></select></label>
-      </div>
+      <label>Amount (₱)<input id="txAmt" class="amtIn" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0.00"></label>
+      <label>From account<select id="txAcct" required></select></label>
       <div class="row">
         <label>Category<select id="txCat"></select></label>
         <label>Date<input id="txDate" type="date" required></label>
@@ -137,36 +164,37 @@ html.locked header,html.locked main{visibility:hidden}
     </form>
   </section>
 
-  <section>
+  <section class="o4">
     <h2>Transactions</h2>
     <div class="tools">
       <label>Account<select id="fAcct"></select></label>
       <label>Month<input id="fMonth" type="month"></label>
       <label>Search<input id="fQ" type="search" placeholder="Note or category"></label>
     </div>
-    <table class="stack"><thead><tr><th>Date</th><th>Account</th><th>Category</th><th>Note</th><th style="text-align:end">Amount</th><th></th></tr></thead><tbody id="txBody"></tbody></table>
+    <div id="txBody"></div>
     <div class="empty" id="txEmpty" hidden>No entries match. Log one above.</div>
+    <p><button type="button" class="ghost" id="more" hidden>Show more</button></p>
   </section>
 </div>
 
 <div>
-  <section>
+  <section class="o2">
     <h2>Accounts</h2>
     <div id="accts"></div>
     <div class="empty" id="acctEmpty" hidden>No accounts yet. Add your first bank or wallet to start.</div>
     <p style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="ghost" id="addAcct">Add account</button></p>
-    <p class="note">Tap an account to filter transactions; tap it again to edit.</p>
+    <p class="note">Tap an account to show only its transactions; tap it again to edit it.</p>
   </section>
-  <section>
+  <section class="o3">
     <h2 id="catTitle">Spending by category</h2>
     <div id="cats"></div>
   </section>
-  <section class="sync">
+  <section class="sync o5">
     <h2>Storage &amp; sync</h2>
     <p class="note" id="store"></p>
     <p id="syncWrap" style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" id="syncNow">Sync now</button><button type="button" class="ghost" id="syncSet">Sync settings</button></p>
   </section>
-  <section class="sync">
+  <section class="sync o5">
     <h2>App lock</h2>
     <p class="note" id="pinNote"></p>
     <p style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="ghost" id="pinSet">Set PIN</button><button type="button" class="ghost" id="pinOff" hidden>Remove PIN</button></p>
@@ -176,14 +204,20 @@ html.locked header,html.locked main{visibility:hidden}
 
 <dialog id="acctDlg">
   <form id="acctForm" method="dialog">
-    <h2 id="acctDlgT">Add account</h2>
+    <h2 id="acctDlgT" tabindex="-1" autofocus>Add account</h2>
     <label>Account name<input id="aName" required maxlength="50" placeholder="e.g. Everyday checking"></label>
-    <label>Bank or provider<input id="aBank" maxlength="50" placeholder="e.g. BDO, Chase, Cash"></label>
-    <label>Type<select id="aType"><option>Savings</option><option>Checking</option><option>E-wallet</option><option>Cash</option><option>Investment</option><option>Other</option></select></label>
-    <label>Interest rate (% p.a., optional)<input id="aRate" type="number" step="0.001" min="0" max="100" inputmode="decimal" placeholder="e.g. 4.5"></label>
+    <div class="two">
+      <label>Bank<input id="aBank" maxlength="50" placeholder="e.g. BDO, Maya"></label>
+      <label>Type<select id="aType"><option>Savings</option><option>Checking</option><option>E-wallet</option><option>Cash</option><option>Investment</option><option>Other</option></select></label>
+    </div>
+    <div class="two">
+      <label>Starting balance (₱)<input id="aStart" type="number" step="0.01" inputmode="decimal" required placeholder="0.00"></label>
+      <label>Interest (% p.a.)<input id="aRate" type="number" step="0.001" min="0" max="100" inputmode="decimal" placeholder="Optional"></label>
+    </div>
+    <div id="intOpts">
     <label class="chk"><input type="checkbox" id="aAuto"><span>Credit interest daily<small>Adds an Interest entry for each day, on that day's balance</small></span></label>
     <label class="chk"><input type="checkbox" id="aTax" checked><span>Deduct 20% final tax<small>Standard for peso deposits in PH banks</small></span></label>
-    <label>Starting balance (₱)<input id="aStart" type="number" step="0.01" inputmode="decimal" required placeholder="0.00"></label>
+    </div>
     <div class="dbtn">
       <button type="button" class="danger" id="aDel" hidden>Delete</button>
       <button type="button" class="ghost" id="aCancel">Cancel</button>
@@ -213,7 +247,7 @@ const $=i=>document.getElementById(i);
 const OUT=['Food & dining','Groceries','Transport','Bills & utilities','Rent','Shopping','Health','Entertainment','Education','Other'];
 const IN=['Salary','Transfer in','Gift','Interest','Refund','Other income'];
 const LS='expense-tracker-v1';
-let accts=[],txs=[],kind='out',filterAcct='',editing=null,db=null,uid=null;
+let showN=50,accts=[],txs=[],kind='out',filterAcct='',editing=null,db=null,uid=null;
 const fmt=new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP',minimumFractionDigits:2,maximumFractionDigits:2});
 const money=n=>(n<0?'−':'')+fmt.format(Math.abs(n));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -340,8 +374,15 @@ function render(){
   const fm=$('fMonth').value,q=$('fQ').value.trim().toLowerCase();
   const rows=txs.filter(x=>(!filterAcct||x.acct===filterAcct)&&(!fm||x.date.startsWith(fm))&&(!q||(x.note+' '+x.cat).toLowerCase().includes(q)))
     .sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
-  $('txBody').innerHTML=rows.slice(0,300).map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(acctName(x.acct))}</td><td>${esc(x.cat)}</td><td>${esc(x.note)}</td>
-    <td class="amt ${x.kind==='in'?'in':'out'}">${x.kind==='in'?'+':'−'}${money(x.amt)}</td><td class="x"><button type="button" data-del="${esc(x.id)}" aria-label="Delete entry">Delete</button></td></tr>`).join('');
+  const shown=rows.slice(0,showN),yest=addDays(t,-1);let html='',dcur='';
+  const dayName=d=>d===t?'Today':d===yest?'Yesterday':new Date(...d.split('-').map((v,i)=>i===1?v-1:+v)).toLocaleDateString('en-PH',{weekday:'short',day:'numeric',month:'short',year:d.slice(0,4)===t.slice(0,4)?undefined:'numeric'});
+  shown.forEach(x=>{
+    if(x.date!==dcur){dcur=x.date;const net=rows.filter(r=>r.date===dcur&&r.kind==='out').reduce((s,r)=>s+r.amt,0);
+      html+=`<div class="day"><span>${esc(dayName(dcur))}</span><span>${net?'Spent '+money(net):''}</span></div>`}
+    html+=`<div class="tx"><span class="t">${esc(x.note||x.cat)}</span><span class="m">${esc([x.note?x.cat:'',acctName(x.acct)].filter(Boolean).join(' · '))}</span>
+      <span class="a ${x.kind==='in'?'in':'out'}">${x.kind==='in'?'+':'−'}${money(x.amt)}</span><button type="button" class="d" data-del="${esc(x.id)}" aria-label="Delete ${esc(x.note||x.cat)}">×</button></div>`;
+  });
+  $('txBody').innerHTML=html;$('more').hidden=rows.length<=showN;
   $('txEmpty').hidden=rows.length>0;
 
   const cm=fm||m, cats={};
@@ -374,10 +415,12 @@ $('accts').addEventListener('click',e=>{const b=e.target.closest('.acct');if(!b)
   if(filterAcct===id)openAcct(accts.find(a=>a.id===id));else{filterAcct=id;render()}});
 $('fAcct').onchange=e=>{filterAcct=e.target.value;render()};
 $('fMonth').oninput=render;$('fQ').oninput=render;
+$('more').onclick=()=>{showN+=50;render()};
 $('addAcct').onclick=()=>openAcct(null);
 function openAcct(a){editing=a;$('acctDlgT').textContent=a?'Edit account':'Add account';
-  $('aName').value=a?.name||'';$('aBank').value=a?.bank||'';$('aType').value=a?.type||'Savings';$('aStart').value=a?a.start:'';$('aRate').value=a&&a.rate!=null?a.rate:'';$('aAuto').checked=!!a?.autoInt;$('aTax').checked=a?a.intTax!==false:true;
-  $('aDel').hidden=!a;$('acctDlg').showModal();$('aName').focus()}
+  $('aName').value=a?.name||'';$('aBank').value=a?.bank||'';$('aType').value=a?.type||'Savings';$('aStart').value=a?a.start:'';$('aRate').value=a&&a.rate!=null?a.rate:'';$('intOpts').hidden=!(a&&a.rate>0);$('aAuto').checked=!!a?.autoInt;$('aTax').checked=a?a.intTax!==false:true;
+  $('aDel').hidden=!a;$('acctDlg').showModal();if(!a)$('aName').focus()}
+$('aRate').oninput=()=>{$('intOpts').hidden=!(parseFloat($('aRate').value)>0)};
 $('aCancel').onclick=()=>$('acctDlg').close();
 $('acctForm').addEventListener('submit',async e=>{e.preventDefault();
   let a={id:editing?.id||nid(),name:$('aName').value.trim(),bank:$('aBank').value.trim(),type:$('aType').value,start:Math.round((parseFloat($('aStart').value)||0)*100)/100,rate:$('aRate').value===''?null:Math.max(0,Math.round(parseFloat($('aRate').value)*1000)/1000)||0,ts:editing?.ts||Date.now(),
