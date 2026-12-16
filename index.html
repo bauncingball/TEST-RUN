@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expense tracker</title>
+<meta name="claude:search" content="A personal expense tracker and savings ledger. Add your bank accounts with their balances, log daily expenses and income against a chosen account, and see total savings, each account's balance, today's spending and this month's spending by category. Clean white ledger look with deep teal accents, like a bank statement or budgeting app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e8eeef);--mut:light-dark(#5b636b,#9aa7ab);--rule:light-dark(#dfe3e6,#24323a);--teal:light-dark(#0b5d63,#4fb3ba);--band:light-dark(#0b5d63,#0f2a2e);--bandink:#f2f8f8;--soft:light-dark(#eef5f5,#13232a);--red:light-dark(#a3242c,#ef7f86);--field:light-dark(#fff,#111d21)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0}
+h2{font-size:24px;line-height:1.15;margin:0 0 14px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,32px)}
+header{background:var(--band);color:var(--bandink);padding:28px 0 32px}
+header .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end}
+.lab{font-size:14px;opacity:.85}
+.big{font-size:clamp(40px,8vw,72px);line-height:1;margin-top:6px}
+.hstats{display:flex;gap:28px;flex-wrap:wrap}
+.hstats b{display:block;font-size:22px;font-weight:600}
+main .wrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px;padding-block:28px 48px}
+@media(max-width:860px){main .wrap,header .wrap{grid-template-columns:minmax(0,1fr)}}
+section{margin-bottom:32px}
+.acct{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--rule);cursor:pointer;background:none;border-inline:0;border-top:0;width:100%;text-align:start;color:inherit;font:inherit}
+.acct:hover,.acct[aria-pressed=true]{background:var(--soft)}
+.acct[aria-pressed=true]{box-shadow:inset 3px 0 var(--teal)}
+.acct .n{font-weight:600;padding-inline-start:8px}.acct .b{color:var(--mut);font-size:14px;padding-inline-start:8px}
+.acct .v{font-weight:600;font-variant-numeric:tabular-nums;text-align:end;padding-inline-end:8px}
+.bar{grid-column:1/-1;height:6px;background:var(--rule);margin-inline:8px}
+.bar i{display:block;height:100%;background:var(--teal)}
+form{display:grid;gap:12px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+input,select,button{font:inherit;font-size:16px;min-height:44px;border-radius:8px}
+input,select{border:1px solid var(--rule);background:var(--field);color:var(--ink);padding:8px 10px;width:100%}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+button{cursor:pointer;border:1px solid var(--teal);background:var(--teal);color:#fff;padding:8px 16px;font-weight:600}
+button.ghost{background:none;color:var(--teal)}
+.seg{display:flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;background:none;color:var(--ink);font-weight:500}
+.seg button[aria-pressed=true]{background:var(--teal);color:#fff}
+.card{background:var(--soft);padding:20px;border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:start;font-weight:500;color:var(--mut);font-size:13px;border-bottom:1px solid var(--rule);padding:6px 8px}
+td{padding:10px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+td.amt{text-align:end;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.out{color:var(--red)}.in{color:var(--teal)}
+td.x button{min-height:32px;padding:2px 10px;background:none;border:0;color:var(--mut);font-weight:400}
+.cat{display:grid;grid-template-columns:8em minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;font-size:15px}
+.cat .t{height:14px;background:var(--rule)}.cat .t i{display:block;height:100%;background:var(--teal)}
+.cat .a{font-variant-numeric:tabular-nums;font-weight:600}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:8px}
+.tools label{flex:1 1 160px}
+.empty{color:var(--mut);padding:16px 0}
+.note{font-size:13px;color:var(--mut)}
+dialog{border:0;border-radius:12px;padding:24px;background:var(--bg);color:var(--ink);width:min(440px,92vw)}
+dialog::backdrop{background:#0008}
+.dbtn{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.danger{background:var(--red);border-color:var(--red)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}td.amt{text-align:start}}
+@media(prefers-reduced-motion:no-preference){.bar i,.cat .t i{transition:width .3s}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<header><div class="wrap">
+  <div><div class="lab">Total current savings</div><div class="big" id="total">—</div><div class="lab" id="acctcount" style="margin-top:8px"></div></div>
+  <div class="hstats">
+    <div><span class="lab">Spent today</span><b id="today">—</b></div>
+    <div><span class="lab">Spent this month</span><b id="month">—</b></div>
+    <div><span class="lab">Income this month</span><b id="monthIn">—</b></div>
+  </div>
+</div></header>
+<main><div class="wrap">
+<div>
+  <section class="card">
+    <h2>Log an entry</h2>
+    <form id="txForm">
+      <div class="seg" role="group" aria-label="Entry type">
+        <button type="button" id="kOut" aria-pressed="true">Expense</button>
+        <button type="button" id="kIn" aria-pressed="false">Income / deposit</button>
+      </div>
+      <div class="row">
+        <label>Amount<input id="txAmt" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0.00"></label>
+        <label>From account<select id="txAcct" required></select></label>
+      </div>
+      <div class="row">
+        <label>Category<select id="txCat"></select></label>
+        <label>Date<input id="txDate" type="date" required></label>
+      </div>
+      <label>Note<input id="txNote" type="text" maxlength="120" placeholder="e.g. Lunch with team"></label>
+      <button type="submit">Add entry</button>
+      <div class="note" id="txMsg" role="status"></div>
+    </form>
+  </section>
+
+  <section>
+    <h2>Transactions</h2>
+    <div class="tools">
+      <label>Account<select id="fAcct"></select></label>
+      <label>Month<input id="fMonth" type="month"></label>
+      <label>Search<input id="fQ" type="search" placeholder="Note or category"></label>
+    </div>
+    <table class="stack"><thead><tr><th>Date</th><th>Account</th><th>Category</th><th>Note</th><th style="text-align:end">Amount</th><th></th></tr></thead><tbody id="txBody"></tbody></table>
+    <div class="empty" id="txEmpty" hidden>No entries match. Log one above.</div>
+  </section>
+</div>
+
+<div>
+  <section>
+    <h2>Accounts</h2>
+    <div id="accts"></div>
+    <div class="empty" id="acctEmpty" hidden>No accounts yet. Add your first bank or wallet to start.</div>
+    <p style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="ghost" id="addAcct">Add account</button></p>
+    <p class="note">Tap an account to filter transactions; tap it again to edit.</p>
+  </section>
+  <section>
+    <h2 id="catTitle">Spending by category</h2>
+    <div id="cats"></div>
+  </section>
+  <p class="note" id="store"></p>
+</div>
+</div></main>
+
+<dialog id="acctDlg">
+  <form id="acctForm" method="dialog">
+    <h2 id="acctDlgT">Add account</h2>
+    <label>Account name<input id="aName" required maxlength="50" placeholder="e.g. Everyday checking"></label>
+    <label>Bank or provider<input id="aBank" maxlength="50" placeholder="e.g. BDO, Chase, Cash"></label>
+    <label>Type<select id="aType"><option>Savings</option><option>Checking</option><option>E-wallet</option><option>Cash</option><option>Investment</option><option>Other</option></select></label>
+    <label>Starting balance<input id="aStart" type="number" step="0.01" inputmode="decimal" required placeholder="0.00"></label>
+    <div class="dbtn">
+      <button type="button" class="danger" id="aDel" hidden>Delete</button>
+      <button type="button" class="ghost" id="aCancel">Cancel</button>
+      <button type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="cfmDlg"><p id="cfmMsg"></p><div class="dbtn"><button type="button" class="ghost" id="cfmNo">Cancel</button><button type="button" class="danger" id="cfmYes">Delete</button></div></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const OUT=['Food & dining','Groceries','Transport','Bills & utilities','Rent','Shopping','Health','Entertainment','Education','Other'];
+const IN=['Salary','Transfer in','Gift','Interest','Refund','Other income'];
+const LS='expense-tracker-v1';
+let accts=[],txs=[],kind='out',filterAcct='',editing=null,db=null,uid=null;
+const fmt=new Intl.NumberFormat(undefined,{style:'decimal',minimumFractionDigits:2,maximumFractionDigits:2});
+const money=n=>(n<0?'−':'')+fmt.format(Math.abs(n));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+
+/* ---- storage: claude db when available, else this browser ---- */
+function lsLoad(){try{const d=JSON.parse(localStorage.getItem(LS)||'{}');accts=d.accts||[];txs=d.txs||[]}catch(e){}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify({accts,txs}))}catch(e){}}
+const aPath=()=>'data/users/'+uid, tPath=()=>'data/users/'+uid+'/lists/tx';
+async function put(list,item){
+  if(db){try{await db.doc((list==='a'?aPath():tPath())+'/'+item.id).set(item)}catch(e){flash('Could not save: '+(e.message||e))}}
+  else lsSave();
+}
+async function drop(list,id){
+  if(db){try{await db.doc((list==='a'?aPath():tPath())+'/'+id).delete()}catch(e){flash('Could not delete: '+(e.message||e))}}
+  else lsSave();
+}
+function flash(m){$('txMsg').textContent=m}
+
+/* ---- derived numbers ---- */
+function bal(a){return txs.reduce((s,t)=>t.acct===a.id?s+(t.kind==='in'?t.amt:-t.amt):s,+a.start||0)}
+function acctName(id){const a=accts.find(x=>x.id===id);return a?a.name:'(deleted account)'}
+
+function render(){
+  const tot=accts.reduce((s,a)=>s+bal(a),0), t=today(), m=t.slice(0,7);
+  $('total').textContent=money(tot);
+  $('acctcount').textContent=accts.length?`across ${accts.length} account${accts.length>1?'s':''}`:'Add an account to begin';
+  const sum=(f)=>txs.filter(f).reduce((s,x)=>s+x.amt,0);
+  $('today').textContent=money(sum(x=>x.kind==='out'&&x.date===t));
+  $('month').textContent=money(sum(x=>x.kind==='out'&&x.date.startsWith(m)));
+  $('monthIn').textContent=money(sum(x=>x.kind==='in'&&x.date.startsWith(m)));
+
+  const maxB=Math.max(1,...accts.map(a=>Math.abs(bal(a))));
+  $('accts').innerHTML=accts.map(a=>{const b=bal(a);return `<button type="button" class="acct" data-id="${esc(a.id)}" aria-pressed="${filterAcct===a.id}">
+    <span><span class="n">${esc(a.name)}</span><br><span class="b">${esc([a.bank,a.type].filter(Boolean).join(' · '))}</span></span>
+    <span class="v ${b<0?'out':''}">${money(b)}</span><span class="bar"><i style="width:${(Math.abs(b)/maxB*100).toFixed(1)}%"></i></span></button>`}).join('');
+  $('acctEmpty').hidden=accts.length>0;
+
+  const sel=$('txAcct'),cur=sel.value;
+  sel.innerHTML=accts.length?accts.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}${a.bank?' — '+esc(a.bank):''}</option>`).join(''):'<option value="">Add an account first</option>';
+  if(accts.some(a=>a.id===cur))sel.value=cur;
+  const fa=$('fAcct'),fcur=filterAcct;
+  fa.innerHTML='<option value="">All accounts</option>'+accts.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
+  fa.value=accts.some(a=>a.id===fcur)?fcur:'';
+
+  const fm=$('fMonth').value,q=$('fQ').value.trim().toLowerCase();
+  const rows=txs.filter(x=>(!filterAcct||x.acct===filterAcct)&&(!fm||x.date.startsWith(fm))&&(!q||(x.note+' '+x.cat).toLowerCase().includes(q)))
+    .sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
+  $('txBody').innerHTML=rows.slice(0,300).map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(acctName(x.acct))}</td><td>${esc(x.cat)}</td><td>${esc(x.note)}</td>
+    <td class="amt ${x.kind==='in'?'in':'out'}">${x.kind==='in'?'+':'−'}${money(x.amt)}</td><td class="x"><button type="button" data-del="${esc(x.id)}" aria-label="Delete entry">Delete</button></td></tr>`).join('');
+  $('txEmpty').hidden=rows.length>0;
+
+  const cm=fm||m, cats={};
+  txs.filter(x=>x.kind==='out'&&x.date.startsWith(cm)&&(!filterAcct||x.acct===filterAcct)).forEach(x=>cats[x.cat]=(cats[x.cat]||0)+x.amt);
+  const ce=Object.entries(cats).sort((a,b)=>b[1]-a[1]),cmax=Math.max(1,...ce.map(c=>c[1]));
+  const [y,mo]=cm.split('-');
+  $('catTitle').textContent='Spending by category, '+new Date(+y,+mo-1,1).toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  $('cats').innerHTML=ce.length?ce.map(([c,v])=>`<div class="cat"><span>${esc(c)}</span><span class="t"><i style="width:${(v/cmax*100).toFixed(1)}%"></i></span><span class="a">${money(v)}</span></div>`).join(''):'<div class="empty">No spending logged for this month.</div>';
+}
+
+function setKind(k){kind=k;$('kOut').setAttribute('aria-pressed',k==='out');$('kIn').setAttribute('aria-pressed',k==='in');
+  $('txCat').innerHTML=(k==='out'?OUT:IN).map(c=>`<option>${esc(c)}</option>`).join('');
+  $('txAcct').previousSibling.textContent=k==='out'?'From account':'Into account';}
+
+/* ---- events ---- */
+$('kOut').onclick=()=>setKind('out');$('kIn').onclick=()=>setKind('in');
+$('txForm').addEventListener('submit',async e=>{e.preventDefault();
+  const amt=Math.round(parseFloat($('txAmt').value)*100)/100,acct=$('txAcct').value;
+  if(!acct){flash('Add an account first.');openAcct(null);return}
+  if(!(amt>0)){flash('Enter an amount above zero.');return}
+  const x={id:nid(),kind,amt,acct,cat:$('txCat').value,date:$('txDate').value||today(),note:$('txNote').value.trim(),ts:Date.now()};
+  txs.push(x);render();$('txAmt').value='';$('txNote').value='';
+  flash(`Added ${kind==='out'?'expense':'income'} of ${money(amt)} to ${acctName(acct)}.`);$('txAmt').focus();
+  await put('t',x);
+});
+$('txBody').addEventListener('click',e=>{const id=e.target.dataset?.del;if(!id)return;
+  const x=txs.find(t=>t.id===id);if(!x)return;
+  confirmDo(`Delete ${x.kind==='out'?'expense':'income'} of ${money(x.amt)} on ${x.date}?`,async()=>{txs=txs.filter(t=>t.id!==id);render();await drop('t',id)});});
+$('accts').addEventListener('click',e=>{const b=e.target.closest('.acct');if(!b)return;const id=b.dataset.id;
+  if(filterAcct===id)openAcct(accts.find(a=>a.id===id));else{filterAcct=id;render()}});
+$('fAcct').onchange=e=>{filterAcct=e.target.value;render()};
+$('fMonth').oninput=render;$('fQ').oninput=render;
+$('addAcct').onclick=()=>openAcct(null);
+function openAcct(a){editing=a;$('acctDlgT').textContent=a?'Edit account':'Add account';
+  $('aName').value=a?.name||'';$('aBank').value=a?.bank||'';$('aType').value=a?.type||'Savings';$('aStart').value=a?a.start:'';
+  $('aDel').hidden=!a;$('acctDlg').showModal();$('aName').focus()}
+$('aCancel').onclick=()=>$('acctDlg').close();
+$('acctForm').addEventListener('submit',async e=>{e.preventDefault();
+  const a={id:editing?.id||nid(),name:$('aName').value.trim(),bank:$('aBank').value.trim(),type:$('aType').value,start:Math.round((parseFloat($('aStart').value)||0)*100)/100,ts:editing?.ts||Date.now()};
+  if(!a.name)return;
+  const i=accts.findIndex(x=>x.id===a.id);if(i>=0)accts[i]=a;else accts.push(a);
+  $('acctDlg').close();render();await put('a',a)});
+$('aDel').onclick=()=>{const a=editing;if(!a)return;const n=txs.filter(t=>t.acct===a.id).length;$('acctDlg').close();
+  confirmDo(`Delete “${a.name}”${n?` and its ${n} entr${n>1?'ies':'y'}`:''}?`,async()=>{
+    const gone=txs.filter(t=>t.acct===a.id);accts=accts.filter(x=>x.id!==a.id);txs=txs.filter(t=>t.acct!==a.id);if(filterAcct===a.id)filterAcct='';render();
+    await drop('a',a.id);for(const t of gone)await drop('t',t.id)})};
+let cfm=null;
+function confirmDo(msg,fn){cfm=fn;$('cfmMsg').textContent=msg;$('cfmDlg').showModal()}
+$('cfmNo').onclick=()=>$('cfmDlg').close();
+$('cfmYes').onclick=()=>{$('cfmDlg').close();cfm&&cfm();cfm=null};
+
+/* ---- boot ---- */
+setKind('out');$('txDate').value=today();
+lsLoad();render();
+$('store').textContent='Saved in this browser.';
+const C=window.claude;
+if(C&&C.use){
+  $('store').textContent='Connecting to your saved data…';
+  const tm=setTimeout(()=>{$('store').textContent='Could not reach your saved data; changes are kept in this browser for now.'},10000);
+  Promise.all([C.use('db'),C.use('user')]).then(async([d,u])=>{
+    if(!d||!u){clearTimeout(tm);$('store').textContent='Saved in this browser.';return}
+    uid=await u.id();if(!uid){clearTimeout(tm);return}
+    db=d;let got=0;const ready=()=>{if(++got===2){clearTimeout(tm);$('store').textContent='Saved privately to your Claude account — only you can see these entries.'}};
+    let fa=true,ft=true;
+    db.collection(aPath()).onSnapshot(s=>{accts=s.docs.map(x=>({...x.data(),id:x.id})).sort((a,b)=>(a.ts||0)-(b.ts||0));if(fa){fa=false;ready()}render()},e=>$('store').textContent='Could not load accounts: '+(e.message||e));
+    db.collection(tPath()).onSnapshot(s=>{txs=s.docs.map(x=>({...x.data(),id:x.id}));if(ft){ft=false;ready()}render()},e=>$('store').textContent='Could not load entries: '+(e.message||e));
+  }).catch(()=>{clearTimeout(tm);$('store').textContent='Saved in this browser.'});
+}
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#txForm input,#txForm textarea,#txForm select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
