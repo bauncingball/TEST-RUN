@@ -15,7 +15,7 @@
 const PASSCODE = 'CHANGE-ME'; // choose your own; the app asks for the same passcode
 
 const TABS = {
-  Accounts: ['id', 'name', 'bank', 'type', 'starting_balance', 'created_at'],
+  Accounts: ['id', 'name', 'bank', 'type', 'starting_balance', 'created_at', 'interest_rate'],
   Transactions: ['id', 'date', 'kind', 'amount', 'account_id', 'account_name', 'category', 'note', 'created_at'],
 };
 
@@ -61,6 +61,10 @@ function ensureTabs(ss) {
     }
     if (!sh) sh = ss.insertSheet(name);
     if (sh.getLastRow() === 0) sh.appendRow(TABS[name]);
+    else if (sh.getRange(1, 1, 1, TABS[name].length).getValues()[0].join('|') !== TABS[name].join('|')) {
+      // An older version of this script made the tab: add the newer columns to the header.
+      sh.getRange(1, 1, 1, TABS[name].length).setValues([TABS[name]]);
+    }
     sh.setFrozenRows(1);
     sh.getRange(1, 1, 1, TABS[name].length).setFontWeight('bold');
     // Keep ids, dates and timestamps as plain text so Sheets doesn't reformat them.
@@ -99,7 +103,7 @@ function applyOp(ss, op) {
 function iso(ts) { const d = new Date(Number(ts) || Date.now()); return d.toISOString(); }
 
 function fromAppAccount(a) {
-  return [a.id, a.name || '', a.bank || '', a.type || '', Number(a.start) || 0, iso(a.ts)];
+  return [a.id, a.name || '', a.bank || '', a.type || '', Number(a.start) || 0, iso(a.ts), a.rate == null || a.rate === '' ? '' : Number(a.rate)];
 }
 
 function fromAppTx(ss, t) {
@@ -157,7 +161,8 @@ function ts(v) { const n = Date.parse(v); return isNaN(n) ? 0 : n; }
 
 function toAppAccount(r) {
   return { id: String(r.id), name: String(r.name || 'Unnamed account'), bank: String(r.bank || ''), type: String(r.type || ''),
-    start: Number(r.starting_balance) || 0, ts: ts(r.created_at) };
+    start: Number(r.starting_balance) || 0, ts: ts(r.created_at),
+    rate: r.interest_rate === '' || r.interest_rate == null ? null : Number(r.interest_rate) || 0 };
 }
 
 function toAppTx(r, byName) {

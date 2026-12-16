@@ -37,6 +37,8 @@ section{margin-bottom:32px}
 .acct{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--rule);cursor:pointer;background:none;border-inline:0;border-top:0;width:100%;text-align:start;color:inherit;font:inherit}
 .acct:hover,.acct[aria-pressed=true]{background:var(--soft)}
 .acct[aria-pressed=true]{box-shadow:inset 3px 0 var(--teal)}
+.acct .n,.acct .b,.acct .r{display:block}
+.acct .r{color:var(--teal);font-size:14px;font-weight:500;padding-inline-start:8px}
 .acct .n{font-weight:600;padding-inline-start:8px}.acct .b{color:var(--mut);font-size:14px;padding-inline-start:8px}
 .acct .v{font-weight:600;font-variant-numeric:tabular-nums;text-align:end;padding-inline-end:8px}
 .bar{grid-column:1/-1;height:6px;background:var(--rule);margin-inline:8px}
@@ -82,6 +84,7 @@ dialog::backdrop{background:#0008}
     <div><span class="lab">Spent today</span><b id="today">—</b></div>
     <div><span class="lab">Spent this month</span><b id="month">—</b></div>
     <div><span class="lab">Income this month</span><b id="monthIn">—</b></div>
+    <div id="intWrap" hidden><span class="lab">Est. interest / year</span><b id="interest">—</b></div>
   </div>
 </div></header>
 <main><div class="wrap">
@@ -145,6 +148,7 @@ dialog::backdrop{background:#0008}
     <label>Account name<input id="aName" required maxlength="50" placeholder="e.g. Everyday checking"></label>
     <label>Bank or provider<input id="aBank" maxlength="50" placeholder="e.g. BDO, Chase, Cash"></label>
     <label>Type<select id="aType"><option>Savings</option><option>Checking</option><option>E-wallet</option><option>Cash</option><option>Investment</option><option>Other</option></select></label>
+    <label>Interest rate (% p.a., optional)<input id="aRate" type="number" step="0.001" min="0" max="100" inputmode="decimal" placeholder="e.g. 4.5"></label>
     <label>Starting balance (₱)<input id="aStart" type="number" step="0.01" inputmode="decimal" required placeholder="0.00"></label>
     <div class="dbtn">
       <button type="button" class="danger" id="aDel" hidden>Delete</button>
@@ -246,6 +250,9 @@ function flash(m){$('txMsg').textContent=m}
 
 /* ---- derived numbers ---- */
 function bal(a){return txs.reduce((s,t)=>t.acct===a.id?s+(t.kind==='in'?t.amt:-t.amt):s,+a.start||0)}
+const pct=r=>(+r).toLocaleString('en-PH',{maximumFractionDigits:3})+'%';
+// Simple estimate: interest on today's balance for one year at the stated rate, before tax.
+function yearly(a){const b=bal(a);return a.rate>0&&b>0?b*a.rate/100:0}
 function acctName(id){const a=accts.find(x=>x.id===id);return a?a.name:'(deleted account)'}
 
 function render(){
@@ -256,10 +263,12 @@ function render(){
   $('today').textContent=money(sum(x=>x.kind==='out'&&x.date===t));
   $('month').textContent=money(sum(x=>x.kind==='out'&&x.date.startsWith(m)));
   $('monthIn').textContent=money(sum(x=>x.kind==='in'&&x.date.startsWith(m)));
+  const yr=accts.reduce((s,a)=>s+yearly(a),0);
+  $('intWrap').hidden=!accts.some(a=>a.rate>0);$('interest').textContent=money(yr);
 
   const maxB=Math.max(1,...accts.map(a=>Math.abs(bal(a))));
   $('accts').innerHTML=accts.map(a=>{const b=bal(a);return `<button type="button" class="acct" data-id="${esc(a.id)}" aria-pressed="${filterAcct===a.id}">
-    <span><span class="n">${esc(a.name)}</span><br><span class="b">${esc([a.bank,a.type].filter(Boolean).join(' · '))}</span></span>
+    <span><span class="n">${esc(a.name)}</span><span class="b">${esc([a.bank,a.type].filter(Boolean).join(' · '))}</span>${a.rate>0?`<span class="r">${esc(pct(a.rate))} p.a. · about ${money(yearly(a))} a year</span>`:''}</span>
     <span class="v ${b<0?'out':''}">${money(b)}</span><span class="bar"><i style="width:${(Math.abs(b)/maxB*100).toFixed(1)}%"></i></span></button>`}).join('');
   $('acctEmpty').hidden=accts.length>0;
 
@@ -309,11 +318,11 @@ $('fAcct').onchange=e=>{filterAcct=e.target.value;render()};
 $('fMonth').oninput=render;$('fQ').oninput=render;
 $('addAcct').onclick=()=>openAcct(null);
 function openAcct(a){editing=a;$('acctDlgT').textContent=a?'Edit account':'Add account';
-  $('aName').value=a?.name||'';$('aBank').value=a?.bank||'';$('aType').value=a?.type||'Savings';$('aStart').value=a?a.start:'';
+  $('aName').value=a?.name||'';$('aBank').value=a?.bank||'';$('aType').value=a?.type||'Savings';$('aStart').value=a?a.start:'';$('aRate').value=a&&a.rate!=null?a.rate:'';
   $('aDel').hidden=!a;$('acctDlg').showModal();$('aName').focus()}
 $('aCancel').onclick=()=>$('acctDlg').close();
 $('acctForm').addEventListener('submit',async e=>{e.preventDefault();
-  const a={id:editing?.id||nid(),name:$('aName').value.trim(),bank:$('aBank').value.trim(),type:$('aType').value,start:Math.round((parseFloat($('aStart').value)||0)*100)/100,ts:editing?.ts||Date.now()};
+  const a={id:editing?.id||nid(),name:$('aName').value.trim(),bank:$('aBank').value.trim(),type:$('aType').value,start:Math.round((parseFloat($('aStart').value)||0)*100)/100,rate:$('aRate').value===''?null:Math.max(0,Math.round(parseFloat($('aRate').value)*1000)/1000)||0,ts:editing?.ts||Date.now()};
   if(!a.name)return;
   const i=accts.findIndex(x=>x.id===a.id);if(i>=0)accts[i]=a;else accts.push(a);
   $('acctDlg').close();render();await put('a',a)});
@@ -345,6 +354,7 @@ $('syncForm').addEventListener('submit',e=>{e.preventDefault();
 addEventListener('online',sync);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync();else if(pending.length)sync(true)});
 addEventListener('pagehide',()=>{if(pending.length&&!syncing)sync(true)});
+document.addEventListener('freeze',()=>{if(pending.length&&!syncing)sync(true)});
 sync();
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname)){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 const C=window.claude;
