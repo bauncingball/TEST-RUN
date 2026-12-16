@@ -15,7 +15,7 @@
 const PASSCODE = 'CHANGE-ME'; // choose your own; the app asks for the same passcode
 
 const TABS = {
-  Accounts: ['id', 'name', 'bank', 'type', 'starting_balance', 'created_at', 'interest_rate'],
+  Accounts: ['id', 'name', 'bank', 'type', 'starting_balance', 'created_at', 'interest_rate', 'auto_interest', 'interest_tax', 'interest_through'],
   Transactions: ['id', 'date', 'kind', 'amount', 'account_id', 'account_name', 'category', 'note', 'created_at'],
 };
 
@@ -68,7 +68,7 @@ function ensureTabs(ss) {
     sh.setFrozenRows(1);
     sh.getRange(1, 1, 1, TABS[name].length).setFontWeight('bold');
     // Keep ids, dates and timestamps as plain text so Sheets doesn't reformat them.
-    TABS[name].forEach((h, i) => { if (/^(id|date|created_at|account_id)$/.test(h)) sh.getRange(1, i + 1, sh.getMaxRows(), 1).setNumberFormat('@'); });
+    TABS[name].forEach((h, i) => { if (/^(id|date|created_at|account_id|interest_through)$/.test(h)) sh.getRange(1, i + 1, sh.getMaxRows(), 1).setNumberFormat('@'); });
   });
 }
 
@@ -103,7 +103,8 @@ function applyOp(ss, op) {
 function iso(ts) { const d = new Date(Number(ts) || Date.now()); return d.toISOString(); }
 
 function fromAppAccount(a) {
-  return [a.id, a.name || '', a.bank || '', a.type || '', Number(a.start) || 0, iso(a.ts), a.rate == null || a.rate === '' ? '' : Number(a.rate)];
+  return [a.id, a.name || '', a.bank || '', a.type || '', Number(a.start) || 0, iso(a.ts), a.rate == null || a.rate === '' ? '' : Number(a.rate),
+    !!a.autoInt, a.intTax !== false, a.intThrough || ''];
 }
 
 function fromAppTx(ss, t) {
@@ -145,7 +146,7 @@ function readRows(ss, name) {
     const o = {};
     head.forEach((h, j) => {
       let c = v[j];
-      if (c instanceof Date) c = h === 'date' ? Utilities.formatDate(c, tz, 'yyyy-MM-dd') : c.toISOString();
+      if (c instanceof Date) c = (h === 'date' || h === 'interest_through') ? Utilities.formatDate(c, tz, 'yyyy-MM-dd') : c.toISOString();
       o[h] = c;
     });
     if (!o.id) { // a row typed by hand: give it an id
@@ -157,12 +158,16 @@ function readRows(ss, name) {
   return rows;
 }
 
+function yes(v) { return v === true || /^(true|yes|y|1)$/i.test(String(v).trim()); }
+
 function ts(v) { const n = Date.parse(v); return isNaN(n) ? 0 : n; }
 
 function toAppAccount(r) {
   return { id: String(r.id), name: String(r.name || 'Unnamed account'), bank: String(r.bank || ''), type: String(r.type || ''),
     start: Number(r.starting_balance) || 0, ts: ts(r.created_at),
-    rate: r.interest_rate === '' || r.interest_rate == null ? null : Number(r.interest_rate) || 0 };
+    rate: r.interest_rate === '' || r.interest_rate == null ? null : Number(r.interest_rate) || 0,
+    autoInt: yes(r.auto_interest), intTax: r.interest_tax === '' || r.interest_tax == null ? true : yes(r.interest_tax),
+    intThrough: r.interest_through ? String(r.interest_through) : null };
 }
 
 function toAppTx(r, byName) {

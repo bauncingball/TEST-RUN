@@ -36,6 +36,6 @@ Open the Pages address in Safari → Share → **Add to Home Screen**. Enter the
 ## How sync works
 - Changes are sent to the sheet in one batch after 5 minutes without activity, and also when you close or switch away from the app. If they can't be sent (offline), they wait for the next sync.
 - **Sync now**, opening the app, and coming back online all pull the latest data from the sheet.
-- Each account can have an interest rate (% p.a.); the app shows a simple yearly estimate on the current balance, before tax.
+- Each account can have an interest rate (% p.a.), with a yearly estimate. Tick "Credit interest daily" and the app adds one Interest entry per finished day on that day's closing balance (compounding daily), less 20% final tax unless you untick it. Days missed while the app was closed are caught up next time it opens.
 - You can also type rows into the sheet yourself. A transaction can name its account in `account_name` alone; ids are filled in on the next sync.
 - The passcode keeps others from reading or writing your sheet through the script. Anyone who has both the script URL and the passcode can, so keep them private.
