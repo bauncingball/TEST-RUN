@@ -34,7 +34,7 @@ If you later edit the script, use Deploy → Manage deployments → Edit → Ver
 Open the Pages address in Safari → Share → **Add to Home Screen**. Enter the sync settings once on the phone.
 
 ## How sync works
-- Every change is sent to the sheet straight away; if it can't be sent (offline), it waits and goes on the next sync.
+- Changes are sent to the sheet in one batch after 5 minutes without activity, and also when you close or switch away from the app. If they can't be sent (offline), they wait for the next sync.
 - **Sync now**, opening the app, and coming back online all pull the latest data from the sheet.
 - You can also type rows into the sheet yourself. A transaction can name its account in `account_name` alone; ids are filled in on the next sync.
 - The passcode keeps others from reading or writing your sheet through the script. Anyone who has both the script URL and the passcode can, so keep them private.

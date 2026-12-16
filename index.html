@@ -94,7 +94,7 @@ dialog::backdrop{background:#0008}
         <button type="button" id="kIn" aria-pressed="false">Income / deposit</button>
       </div>
       <div class="row">
-        <label>Amount<input id="txAmt" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0.00"></label>
+        <label>Amount (₱)<input id="txAmt" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0.00"></label>
         <label>From account<select id="txAcct" required></select></label>
       </div>
       <div class="row">
@@ -145,7 +145,7 @@ dialog::backdrop{background:#0008}
     <label>Account name<input id="aName" required maxlength="50" placeholder="e.g. Everyday checking"></label>
     <label>Bank or provider<input id="aBank" maxlength="50" placeholder="e.g. BDO, Chase, Cash"></label>
     <label>Type<select id="aType"><option>Savings</option><option>Checking</option><option>E-wallet</option><option>Cash</option><option>Investment</option><option>Other</option></select></label>
-    <label>Starting balance<input id="aStart" type="number" step="0.01" inputmode="decimal" required placeholder="0.00"></label>
+    <label>Starting balance (₱)<input id="aStart" type="number" step="0.01" inputmode="decimal" required placeholder="0.00"></label>
     <div class="dbtn">
       <button type="button" class="danger" id="aDel" hidden>Delete</button>
       <button type="button" class="ghost" id="aCancel">Cancel</button>
@@ -176,7 +176,7 @@ const OUT=['Food & dining','Groceries','Transport','Bills & utilities','Rent','S
 const IN=['Salary','Transfer in','Gift','Interest','Refund','Other income'];
 const LS='expense-tracker-v1';
 let accts=[],txs=[],kind='out',filterAcct='',editing=null,db=null,uid=null;
-const fmt=new Intl.NumberFormat(undefined,{style:'decimal',minimumFractionDigits:2,maximumFractionDigits:2});
+const fmt=new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP',minimumFractionDigits:2,maximumFractionDigits:2});
 const money=n=>(n<0?'−':'')+fmt.format(Math.abs(n));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -202,26 +202,32 @@ let cfg={},pending=[],syncing=false,again=false,lastSync=null,syncErr='';
 try{cfg=JSON.parse(localStorage.getItem(SK)||'{}');pending=JSON.parse(localStorage.getItem(QK)||'[]')}catch(e){}
 const sheetOn=()=>!db&&cfg.url&&cfg.key;
 function saveQ(){try{localStorage.setItem(QK,JSON.stringify(pending))}catch(e){}}
-let qt=null;
-function queue(op){if(!cfg.url)return;pending.push(op);saveQ();showSync();clearTimeout(qt);qt=setTimeout(sync,400)}
+// Changes wait until the app has been left alone for 5 minutes, then go to the sheet in one batch.
+// iPhone pauses a page in the background, so changes are also sent when the app is closed or switched away from.
+const IDLE=5*60*1000;let idleT=null;
+function armIdle(){clearTimeout(idleT);idleT=null;if(pending.length&&sheetOn())idleT=setTimeout(()=>{idleT=null;sync()},IDLE)}
+for(const ev of['pointerdown','keydown','input','wheel','touchstart'])addEventListener(ev,()=>{if(idleT)armIdle()},{passive:true,capture:true});
+function queue(op){if(!cfg.url)return;pending.push(op);saveQ();armIdle();showSync()}
 function applyOp(op){
   const L=op.tab==='a'?accts:txs;const i=L.findIndex(x=>x.id===(op.item?op.item.id:op.id));
   if(op.type==='delete'){if(i>=0)L.splice(i,1)}else if(i>=0)L[i]=op.item;else L.push(op.item);
 }
-async function sync(){
+async function sync(bg){
   if(!sheetOn())return showSync();
   if(syncing){again=true;return}
   syncing=true;again=false;syncErr='';showSync();
   const n=pending.length;
   try{
-    const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:cfg.key,ops:pending.slice(0,n)})});
+    clearTimeout(idleT);idleT=null;
+    const body=JSON.stringify({key:cfg.key,ops:pending.slice(0,n)});
+    const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body,keepalive:!!bg&&body.length<60000});
     const d=await r.json();
     if(!d.ok)throw new Error(d.error||'The sheet refused the request');
     pending=pending.slice(n);saveQ();
     accts=(d.accounts||[]).sort((a,b)=>(a.ts||0)-(b.ts||0));txs=d.txs||[];
     pending.forEach(applyOp);lsSave();lastSync=new Date();render();
   }catch(e){syncErr=navigator.onLine===false?'You are offline':(e.message||String(e))}
-  syncing=false;showSync();
+  syncing=false;if(syncErr)armIdle();showSync();
   if(again)sync();
 }
 function showSync(){
@@ -231,7 +237,7 @@ function showSync(){
   el.className='note';
   if(!cfg.url){el.textContent='Not connected. Entries are saved in this browser only. Open Sync settings to link your Google Sheet.';return}
   if(syncing){el.textContent='Syncing with Google Sheets…';return}
-  const w=pending.length?` ${pending.length} change${pending.length>1?'s':''} waiting to sync.`:'';
+  const w=pending.length?` ${pending.length} change${pending.length>1?'s':''} waiting — ${pending.length>1?'they':'it'}'ll sync after 5 minutes without activity, or tap Sync now.`:'';
   if(syncErr){el.className='note warn';el.textContent='Sync failed: '+syncErr+'.'+w;return}
   el.className='note ok';
   el.textContent=(lastSync?'Synced with Google Sheets at '+lastSync.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.':'Connected to Google Sheets.')+w;
@@ -337,7 +343,8 @@ $('syncForm').addEventListener('submit',e=>{e.preventDefault();
   if(first&&!pending.length){accts.forEach(a=>pending.push({type:'upsert',tab:'a',item:a}));txs.forEach(t=>pending.push({type:'upsert',tab:'t',item:t}));saveQ()}
   $('syncDlg').close();sync()});
 addEventListener('online',sync);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync();else if(pending.length)sync(true)});
+addEventListener('pagehide',()=>{if(pending.length&&!syncing)sync(true)});
 sync();
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname)){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 const C=window.claude;
