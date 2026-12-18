@@ -12,11 +12,12 @@
  * on the next sync, and a transaction may name its account by account_name only.
  */
 
-const PASSCODE = 'CHANGE-ME'; // choose your own; the app asks for the same passcode
+const PASSCODE = 'CHANGE-ME';
+const VERSION = 3; // 3: transfers between accounts // choose your own; the app asks for the same passcode
 
 const TABS = {
   Accounts: ['id', 'name', 'bank', 'type', 'starting_balance', 'created_at', 'interest_rate', 'auto_interest', 'interest_tax', 'interest_through'],
-  Transactions: ['id', 'date', 'kind', 'amount', 'account_id', 'account_name', 'category', 'note', 'created_at'],
+  Transactions: ['id', 'date', 'kind', 'amount', 'account_id', 'account_name', 'category', 'note', 'created_at', 'to_account_id', 'to_account_name'],
 };
 
 function doGet() {
@@ -41,7 +42,7 @@ function doPost(e) {
     const txs = readRows(ss, 'Transactions');
     const byName = {};
     accounts.forEach(a => { byName[String(a.name).toLowerCase()] = a.id; });
-    return out({ ok: true, accounts: accounts, txs: txs.map(r => toAppTx(r, byName)).filter(Boolean) });
+    return out({ ok: true, version: VERSION, accounts: accounts, txs: txs.map(r => toAppTx(r, byName)).filter(Boolean) });
   } catch (err) {
     return out({ ok: false, error: String(err && err.message || err) });
   } finally {
@@ -68,7 +69,7 @@ function ensureTabs(ss) {
     sh.setFrozenRows(1);
     sh.getRange(1, 1, 1, TABS[name].length).setFontWeight('bold');
     // Keep ids, dates and timestamps as plain text so Sheets doesn't reformat them.
-    TABS[name].forEach((h, i) => { if (/^(id|date|created_at|account_id|interest_through)$/.test(h)) sh.getRange(1, i + 1, sh.getMaxRows(), 1).setNumberFormat('@'); });
+    TABS[name].forEach((h, i) => { if (/^(id|date|created_at|account_id|to_account_id|interest_through)$/.test(h)) sh.getRange(1, i + 1, sh.getMaxRows(), 1).setNumberFormat('@'); });
   });
 }
 
@@ -108,8 +109,10 @@ function fromAppAccount(a) {
 }
 
 function fromAppTx(ss, t) {
-  return [t.id, t.date || '', t.kind === 'in' ? 'income' : 'expense', Number(t.amt) || 0,
-    t.acct || '', accountName(ss, t.acct), t.cat || '', t.note || '', iso(t.ts)];
+  const kind = t.kind === 'in' ? 'income' : t.kind === 'xfer' ? 'transfer' : 'expense';
+  return [t.id, t.date || '', kind, Number(t.amt) || 0,
+    t.acct || '', accountName(ss, t.acct), t.cat || '', t.note || '', iso(t.ts),
+    t.kind === 'xfer' ? (t.to || '') : '', t.kind === 'xfer' ? accountName(ss, t.to) : ''];
 }
 
 function accountName(ss, id) {
@@ -124,11 +127,13 @@ function refreshAccountNames(ss) {
   const sh = ss.getSheetByName('Transactions');
   const last = sh.getLastRow();
   if (last < 2) return;
-  const rng = sh.getRange(2, 5, last - 1, 2); // account_id, account_name
-  const vals = rng.getValues();
-  let changed = false;
-  vals.forEach(v => { if (v[0] && names[v[0]] !== undefined && v[1] !== names[v[0]]) { v[1] = names[v[0]]; changed = true; } });
-  if (changed) rng.setValues(vals);
+  [[5, 6], [10, 11]].forEach(([idCol]) => { // account_id/account_name and to_account_id/to_account_name
+    const rng = sh.getRange(2, idCol, last - 1, 2);
+    const vals = rng.getValues();
+    let changed = false;
+    vals.forEach(v => { if (v[0] && names[v[0]] !== undefined && v[1] !== names[v[0]]) { v[1] = names[v[0]]; changed = true; } });
+    if (changed) rng.setValues(vals);
+  });
 }
 
 /* ---------- reads ---------- */
@@ -174,9 +179,12 @@ function toAppTx(r, byName) {
   const amt = Math.abs(Number(r.amount));
   if (!amt) return null;
   const acct = r.account_id ? String(r.account_id) : (byName[String(r.account_name || '').toLowerCase()] || '');
-  const kind = /^(in|income|deposit)/i.test(String(r.kind)) ? 'in' : 'out';
-  return { id: String(r.id), date: String(r.date || ''), kind: kind, amt: amt, acct: acct,
-    cat: String(r.category || (kind === 'in' ? 'Other income' : 'Other')), note: String(r.note || ''), ts: ts(r.created_at) };
+  const k = String(r.kind);
+  const kind = /^transfer/i.test(k) ? 'xfer' : /^(in|income|deposit)/i.test(k) ? 'in' : 'out';
+  const tx = { id: String(r.id), date: String(r.date || ''), kind: kind, amt: amt, acct: acct,
+    cat: String(r.category || (kind === 'in' ? 'Other income' : kind === 'xfer' ? 'Transfer' : 'Other')), note: String(r.note || ''), ts: ts(r.created_at) };
+  if (kind === 'xfer') tx.to = r.to_account_id ? String(r.to_account_id) : (byName[String(r.to_account_name || '').toLowerCase()] || '');
+  return tx;
 }
 
 function out(obj) {

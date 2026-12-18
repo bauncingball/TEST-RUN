@@ -3,12 +3,15 @@
 A single-page app for tracking daily expenses and income across your bank accounts, with total current savings.
 It installs on an iPhone from Safari (Share → Add to Home Screen) and uses a Google Sheet as its database.
 
-- Add accounts (name, bank, type, starting balance)
-- Log expenses or income against a specific account
-- See total savings, per-account balances, spending today and this month, and spending by category
-- Filter transactions by account, month or text
+- **Today** screen: total savings, today's and this month's spending, log an expense, income or **transfer**, and your accounts with bank-coloured badges
+- **History** screen: this month's spending by category, and every entry grouped by day; tap an entry to edit it, or the bin to delete it (with Undo)
+- **Settings** screen: Google Sheets sync and the PIN lock
+- Accounts have a starting balance and an optional interest rate (% p.a.). Tick "Credit interest daily" to add one Interest entry per finished day on that day's closing balance (compounding daily), less 20% final tax unless you untick it
+- Transfers move money between your own accounts without counting as spending or income
+- Add your own categories from the category list ("New category…")
 - Optional 4-digit PIN lock when the app opens and after a minute in the background
-- Sync with a Google Sheet ("Accounts" and "Transactions" tabs); works offline and catches up when back online
+- Syncs with a Google Sheet ("Accounts" and "Transactions" tabs); works offline and catches up when back online
+- Wide screens show everything on one page; phones get the three screens with a tab bar
 
 ## Setup
 
@@ -30,6 +33,8 @@ No expense data is stored in this repository; it lives in your Google Sheet and 
 7. In the app, open **Sync settings**, paste the URL and your passcode, then **Save and sync**.
 
 If you later edit the script, use Deploy → Manage deployments → Edit → Version: New version, so the URL stays the same.
+
+The app needs script **version 3** or newer (the `VERSION` line at the top of `Code.gs`) to record transfers. With an older script, the Transfer button is off and any transfer made before connecting waits on the device until the script is updated.
 
 ### 3. Add it to your iPhone
 Open the Pages address in Safari → Share → **Add to Home Screen**. Enter the sync settings once on the phone.
