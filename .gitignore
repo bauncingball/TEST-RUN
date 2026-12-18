@@ -1,0 +1,4 @@
+# Impeccable engine caches
+**/.impeccable/hook.cache.json
+**/.impeccable/hook.pending.json
+.claude/skills/impeccable/scripts/bin/
