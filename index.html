@@ -122,13 +122,24 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .out{color:var(--red)}.in{color:var(--teal)}.xf{color:var(--ink)}
 .del{background:none;border:0;color:var(--mut);padding:0;display:grid;place-items:center}
 .del:hover{color:var(--red)}
-.sync{border-top:1px solid var(--rule);padding-top:16px}.sync p{margin:0 0 10px}
+.pagehead{display:none}
+.group{background:var(--soft);border-radius:12px;padding:16px;margin-bottom:16px}
+.group h3{font:600 17px/1.3 Inter,system-ui,sans-serif;margin:0 0 4px}
+.group .status{margin:0 0 14px;font-size:15px;color:var(--mut)}
+.group .status.ok{color:var(--teal)}.group .status.warn{color:var(--red)}
+.btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.btns button{background-color:var(--field)}.btns button:not(.ghost){background:var(--teal)}
 
 /* dialogs and toast */
 dialog{border:0;border-radius:14px;padding:20px 20px 0;background:var(--bg);color:var(--ink);width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}
 dialog::backdrop{background:#0008}
 dialog h2{margin-bottom:4px}
 .dbtn{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.dbtn.two{display:grid;grid-template-columns:1fr 1fr}
+.dbtn.two button{white-space:nowrap;padding-inline:8px}
+[hidden]{display:none!important}
+#sMsg:empty{display:none}
+.textbtn{border:0;padding:0 2px;justify-self:start;font-weight:500}
 dialog .dbtn{position:sticky;bottom:0;background:var(--bg);padding:12px 0 calc(16px + env(safe-area-inset-bottom));margin-top:4px;border-top:1px solid var(--rule)}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;display:flex;gap:12px;align-items:center;background:var(--ink);color:var(--bg);padding:6px 6px 6px 16px;border-radius:12px;box-shadow:0 6px 24px #0004;width:max-content;max-width:calc(100vw - 24px);font-size:15px}
 #toast button{background:none;border:0;color:var(--bg);text-decoration:underline;text-underline-offset:3px}
@@ -137,7 +148,7 @@ dialog .dbtn{position:sticky;bottom:0;background:var(--bg);padding:12px 0 calc(1
 #lock{display:none;position:fixed;inset:0;z-index:50;background:var(--band);color:var(--bandink);flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom))}
 html.locked #lock,#lock.open{display:flex}
 html.locked header,html.locked main,html.locked nav.tabs{visibility:hidden}
-#lock h1{font-size:34px;text-align:center;margin:0}
+#lock h1{font-size:32px;text-align:center;margin:0;text-wrap:balance}
 #lockMsg{min-height:1.5em;text-align:center;font-size:15px}
 .dots{display:flex;gap:16px}.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--bandink)}.dots i.f{background:var(--bandink)}
 .pad{display:grid;grid-template-columns:repeat(3,76px);gap:14px}
@@ -160,11 +171,14 @@ html.locked header,html.locked main,html.locked nav.tabs{visibility:hidden}
   body:not([data-view=today]) .hstats,body:not([data-view=today]) #acctcount{display:none}
   body:not([data-view=today]) header{padding-bottom:18px}
   body:not([data-view=today]) .big{font-size:32px}
+  body[data-view=setup] header,body[data-view=setup] #syncLine{display:none}
+  body[data-view=setup] .pagehead{display:block;font-size:32px;margin:calc(4px + env(safe-area-inset-top)) 0 16px}
   nav.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--nav);border-top:1px solid var(--rule);padding:4px env(safe-area-inset-right) calc(4px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
   nav.tabs button{display:grid;justify-items:center;gap:2px;background:none;border:0;border-radius:10px;color:var(--mut);font-size:12px;font-weight:500;padding:6px 0;min-height:52px}
   nav.tabs button[aria-current=page]{color:var(--teal)}
   nav.tabs .add span.plus{display:grid;place-items:center;width:34px;height:26px;border-radius:9px;background:var(--teal);color:var(--on-teal)}
   nav.tabs .add span.plus svg{width:18px;height:18px}
+  nav.tabs button>svg{margin-block:3px}
   #toast{bottom:calc(76px + env(safe-area-inset-bottom))}
 }
 @media(max-width:600px){
@@ -273,15 +287,18 @@ html.locked header,html.locked main,html.locked nav.tabs{visibility:hidden}
     <h2 id="catTitle">Spending by category</h2>
     <div id="cats"></div>
   </section>
-  <section class="sync" data-v="setup" aria-labelledby="syT">
-    <h2 id="syT">Google Sheets sync</h2>
-    <p class="note" id="store"></p>
-    <p class="acts"><button type="button" id="syncNow">Sync now</button><button type="button" class="ghost" id="syncSet">Sync settings</button></p>
-  </section>
-  <section class="sync" data-v="setup" aria-labelledby="lkT">
-    <h2 id="lkT">App lock</h2>
-    <p class="note" id="pinNote"></p>
-    <p class="acts"><button type="button" class="ghost" id="pinSet">Set PIN</button><button type="button" class="ghost" id="pinOff" hidden>Remove PIN</button></p>
+  <section class="setup" data-v="setup" aria-labelledby="setT">
+    <h2 id="setT" class="pagehead">Settings</h2>
+    <div class="group" role="group" aria-labelledby="syT">
+      <h3 id="syT">Google Sheets sync</h3>
+      <p class="status" id="store"></p>
+      <div class="btns"><button type="button" id="syncNow">Sync now</button><button type="button" class="ghost" id="syncSet">Sync settings</button></div>
+    </div>
+    <div class="group" role="group" aria-labelledby="lkT">
+      <h3 id="lkT">App lock</h3>
+      <p class="status" id="pinNote"></p>
+      <div class="btns"><button type="button" class="ghost" id="pinSet">Set PIN</button><button type="button" class="ghost danger" id="pinOff" hidden>Remove PIN</button></div>
+    </div>
   </section>
 </div>
 </div></main>
@@ -325,8 +342,8 @@ html.locked header,html.locked main,html.locked nav.tabs{visibility:hidden}
     <label>Web app address<input id="sUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
     <label>Passcode<input id="sKey" type="password" autocomplete="off"></label>
     <p class="note warn" id="sMsg" role="status"></p>
-    <div class="dbtn">
-      <button type="button" class="ghost" id="sOff">Turn off sync</button>
+    <button type="button" class="ghost danger textbtn" id="sOff">Turn off sync on this device</button>
+    <div class="dbtn two">
       <button type="button" class="ghost" id="sCancel">Cancel</button>
       <button type="submit">Save and sync</button>
     </div>
@@ -424,11 +441,11 @@ function showSync(){
   const el=$('store'),line=$('syncLine'),txt=$('syncText');
   const w=pending.length?`${pending.length} change${pending.length>1?'s':''} waiting`:'';
   $('syncNow').hidden=!sheetOn();
-  if(!cfg.url){el.className='note';el.textContent='Not connected. Entries are saved on this device only. Open Sync settings to link your Google Sheet.';line.className='off';txt.textContent='Saved on this device only';return}
-  if(syncing){el.className='note';el.textContent='Syncing with Google Sheets…';line.className='wait';txt.textContent='Syncing…';return}
-  if(syncErr){el.className='note warn';el.textContent=syncErr+(w?` ${w}.`:'');line.className='err';txt.textContent='Sync failed'+(w?' · '+w:'');return}
+  if(!cfg.url){el.className='status';el.textContent='Not connected. Entries are saved on this device only. Open Sync settings to link your Google Sheet.';line.className='off';txt.textContent='Saved on this device only';return}
+  if(syncing){el.className='status';el.textContent='Syncing with Google Sheets…';line.className='wait';txt.textContent='Syncing…';return}
+  if(syncErr){el.className='status warn';el.textContent=syncErr+(w?` ${w}.`:'');line.className='err';txt.textContent='Sync failed'+(w?' · '+w:'');return}
   const at=lastSync?lastSync.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'';
-  el.className='note ok';
+  el.className='status ok';
   el.textContent=(at?`Synced with Google Sheets at ${at}.`:'Connected to Google Sheets.')+(w?` ${w}: they sync after 5 minutes without activity, when you leave the app, or now with Sync now.`:'');
   line.className=w?'wait':'';txt.textContent=w?w+' · Sync now':(at?'Synced '+at:'Connected to Google Sheets');
 }
@@ -643,9 +660,9 @@ async function hashPin(pin,salt){
   const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);
   return b64(await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:150000,hash:'SHA-256'},k,256));
 }
-const T={unlock:'Enter your PIN',set1:'Choose a 4-digit PIN',set2:'Enter it again',old:'Enter your current PIN',off:'Enter your PIN to remove it'};
+const T={unlock:'Enter your PIN',set1:'Choose a PIN',set2:'Enter it again',old:'Enter your current PIN',off:'Enter your PIN to remove it'};
 function showLock(m,msg=''){
-  mode=m;entry='';$('lockT').textContent=T[m];$('lockMsg').textContent=msg;$('pinSr').textContent='';
+  mode=m;entry='';$('lockT').textContent=T[m];$('lockMsg').textContent=msg||(m==='set1'?'4 digits, used only on this device':'');$('pinSr').textContent='';
   $('padCancel').style.visibility=m==='unlock'?'hidden':'visible';$('forgot').hidden=m==='set1'||m==='set2';
   document.querySelectorAll('dialog[open]').forEach(d=>d.close());
   if(m==='unlock')document.documentElement.classList.add('locked');else $('lock').classList.add('open');
@@ -705,7 +722,7 @@ $('cfmNo').onclick=()=>$('cfmDlg').close();
 $('cfmYes').onclick=()=>{$('cfmDlg').close();cfm&&cfm();cfm=null};
 
 /* ---- sync settings ---- */
-const openSync=()=>{$('sUrl').value=cfg.url||'';$('sKey').value=cfg.key||'';$('sMsg').textContent='';$('syncDlg').showModal()};
+const openSync=()=>{$('sUrl').value=cfg.url||'';$('sKey').value=cfg.key||'';$('sMsg').textContent='';$('sOff').hidden=!cfg.url;$('syncDlg').showModal()};
 $('syncNow').onclick=()=>sync();
 $('syncSet').onclick=openSync;
 $('syncLine').onclick=()=>{if(!cfg.url||syncErr&&!pending.length)openSync();else sync()};

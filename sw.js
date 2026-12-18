@@ -1,7 +1,7 @@
 // Offline support: keeps the app's own files so it opens without a connection.
 // Pages are fetched fresh when online (so updates appear), from cache when offline.
 // Requests to Google (the sync) are never cached.
-const CACHE = 'expenses-v7';
+const CACHE = 'expenses-v8';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
   'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-500-normal.woff2', 'fonts/inter-latin-600-normal.woff2',
   'fonts/inter-latin-ext-400-normal.woff2', 'fonts/inter-latin-ext-500-normal.woff2', 'fonts/inter-latin-ext-600-normal.woff2',
