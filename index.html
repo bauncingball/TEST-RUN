@@ -176,8 +176,9 @@ html.locked header,html.locked main,html.locked nav.tabs{visibility:hidden}
   body:not([data-view=today]) .big{font-size:32px}
   body[data-view=setup] header,body[data-view=setup] #syncLine{display:none}
   body[data-view=setup] .pagehead{display:block;font-size:32px;margin:calc(4px + env(safe-area-inset-top)) 0 16px}
-  nav.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--nav);border-top:1px solid var(--rule);padding:4px env(safe-area-inset-right) calc(4px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+  nav.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;left:0;right:0;bottom:calc(-1 * var(--vgap,0px));z-index:30;background:var(--nav);border-top:1px solid var(--rule);padding:4px env(safe-area-inset-right) calc(4px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
   nav.tabs button{display:grid;justify-items:center;gap:2px;background:none;border:0;border-radius:10px;color:var(--mut);font-size:12px;font-weight:500;padding:6px 0;min-height:52px}
+  nav.tabs::after{content:'';position:absolute;left:0;right:0;top:100%;height:120px;background:var(--nav)}
   nav.tabs button[aria-current=page]{color:var(--teal)}
   nav.tabs .add span.plus{display:grid;place-items:center;width:34px;height:26px;border-radius:9px;background:var(--teal);color:var(--on-teal)}
   nav.tabs .add span.plus svg{width:18px;height:18px}
@@ -745,6 +746,17 @@ $('syncForm').addEventListener('submit',e=>{e.preventDefault();
 
 /* ---- navigation ---- */
 document.querySelectorAll('nav.tabs [data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+// iOS Home Screen apps with a translucent status bar can report a viewport shorter than the screen,
+// leaving a strip under bottom-fixed bars. Measure that gap and push the tab bar down over it.
+function fitScreen(){
+  let g=0;
+  if(navigator.standalone||matchMedia('(display-mode: standalone)').matches){
+    const portrait=innerHeight>=innerWidth,sh=portrait?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);
+    const d=Math.round(sh-innerHeight);if(d>0&&d<80)g=d;
+  }
+  document.documentElement.style.setProperty('--vgap',g+'px');
+}
+fitScreen();addEventListener('resize',fitScreen);addEventListener('orientationchange',()=>setTimeout(fitScreen,300));
 $('tabAdd').onclick=()=>{if(editTx)resetForm();go('today','txAmt')};
 addEventListener('hashchange',()=>go(location.hash.slice(1)));
 
