@@ -1,4 +1,4 @@
-# Expense tracker
+# Expense Tracker Webapp
 
 A single-page app for tracking daily expenses and income across your bank accounts, with total current savings.
 It installs on an iPhone from Safari (Share → Add to Home Screen) and uses a Google Sheet as its database.
@@ -18,7 +18,7 @@ It installs on an iPhone from Safari (Share → Add to Home Screen) and uses a G
 ### 1. Host the app (GitHub Pages)
 1. Make this repository public (Settings → General → Danger Zone → Change visibility), or use GitHub Pro.
 2. Settings → Pages → Source: **Deploy from a branch** → Branch **main**, folder **/ (root)** → Save.
-3. After about a minute the app is at `https://<your-user>.github.io/TEST-RUN/`.
+3. After about a minute the app is at `https://<your-user>.github.io/Expense-Tracker-Webapp/`.
 
 No expense data is stored in this repository; it lives in your Google Sheet and on your device.
 
